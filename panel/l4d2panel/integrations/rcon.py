@@ -36,10 +36,16 @@ class RconClient:
     def run(self, cmd: str) -> str:
         """Send one command, return its output with log/cvar noise lines removed. Raises IntegrationError."""
         try:
+            # Config writers call run() while holding SERVER_CFG_LOCK. Never wait for it under the RCON lock.
+            target = (self.host, self.port)
+            password = self.password_provider()
             with self.lock:
-                s = socket.create_connection((self.host, self.port), timeout=self.timeout)
+                # Docker activation can switch the endpoint while we are reading the old credentials.
+                if target != (self.host, self.port):
+                    raise IntegrationError('RCON 目标已切换，请重试')
+                s = socket.create_connection(target, timeout=self.timeout)
                 try:
-                    s.sendall(_pkt(1, 3, self.password_provider()))
+                    s.sendall(_pkt(1, 3, password))
                     i, t, _ = _recv(s)
                     if t == 0: i, t, _ = _recv(s)          # servers send an empty RESPONSE_VALUE before the auth reply
                     if i == -1: raise IntegrationError('RCON 密码错误')
