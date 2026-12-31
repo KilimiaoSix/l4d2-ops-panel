@@ -74,7 +74,7 @@ npm run build      # 先 vue-tsc 类型检查，再输出到 ../panel/l4d2panel/
 
 保留原有四档 `POST /api/preset`，自定义请求为 `{"name":"custom","count":10,"spawn_min":15,"spawn_max":25}`。面板校验整数范围、间隔顺序及受管插件包的引擎容量。SI Preset 2.0 按实际客户端槽位预留生还者和一个 Tank 的位置，再按每种最多 3 只、共 6 种限制总量。收到插件保存确认并回读匹配后，接口才返回 `persisted: true`。`GET /api/status` 中的 `preset_limit` 为插件报告的数量上限，旧版插件返回空值。`preset_custom` 只在选中自定义时提供三个参数。
 
-自定义使用数量对应的 te8、te12、te16 模板，调整默认、各存活人数和地图覆盖段中的总量和刷新间隔。插件轮换生成 `data/l4dinfectedbots/panel_si_a.cfg` 与 `panel_si_b.cfg`，使连续保存触发 Infected Bots 重新读取。原模板保持不变。`data/sipreset.txt` 保存选择，备份或迁移时应与这两个文件一起保留。已有服务器需同步升级面板和 `sipreset.smx`。回读验证的是插件选中配置，实际生成节奏需在游戏内观察。
+自定义使用数量对应的 te8、te12、te16 模板，调整默认、各存活人数和地图覆盖段中的总量和刷新间隔。插件轮换生成 `data/l4dinfectedbots/panel_si_a.cfg` 与 `panel_si_b.cfg`，使连续保存触发 Infected Bots 重新读取。原模板保持不变。`data/sipreset.txt` 保存选择，备份或迁移时应与这两个文件一起保留。已有服务器需同步升级面板和 `sipreset.smx`。保存后另查 `sm_config` 核对游戏当前的上限与两个间隔。`applied` 为 `true` 表示三个值均匹配，`false` 表示游戏仍在使用其他参数（例如空服休眠时），`null` 表示无法确认。实际生成节奏需在游戏内观察。
 
 ### Docker 安装与运行时
 

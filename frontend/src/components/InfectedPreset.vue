@@ -41,7 +41,7 @@ async function apply(name: string) {
   error.value = ''
   try {
     if (name === 'custom') {
-      await run(() => setCustomPreset(draft.value), '自定义特感预设已保存并应用')
+      await run(() => setCustomPreset(draft.value))
       open.value = false
     } else {
       await run(() => setPreset(name), '特感预设已切换为 ' + name)
@@ -59,14 +59,14 @@ async function apply(name: string) {
   <div class="setting-row">
     <div>
       <h3>特感强度</h3>
-      <p v-if="current">上限 {{ current.count }} 只 · {{ interval }}刷新 · 换图和重启保持</p>
+      <p v-if="current">已设上限 {{ current.count }} 只 · {{ interval }}刷新 · 换图和重启保持</p>
       <p v-else>auto 按存活人数缩放。自定义可设置固定上限和刷新间隔。</p>
     </div>
     <div class="row"><span class="seg preset-options" role="group" aria-label="特感强度">
       <button v-for="p in PRESETS" :key="p" :class="{ on: status?.preset === p }" :aria-pressed="status?.preset === p" :disabled="busy" @click="apply(p)">{{ p }}</button>
       <button :class="{ on: status?.preset === 'custom' }" :aria-pressed="status?.preset === 'custom'" :disabled="busy" aria-haspopup="dialog" @click="edit">自定义</button>
     </span></div>
-    <AppOverlay :open="open" title="自定义特感" description="保存后应用于当前游戏，换图和重启保持。" :busy="busy" @close="open = false">
+    <AppOverlay :open="open" title="自定义特感" description="换图和重启保持。空服休眠时，游戏可能在开局后才读取新设置。" :busy="busy" @close="open = false">
       <form id="custom-preset-form" class="form-stack" @input="error = ''" @submit.prevent="apply('custom')">
         <template v-if="limit != null && status?.online">
           <label>特感总上限（只）<input v-model.number="draft.count" type="number" inputmode="numeric" min="0" :max="limit" step="1" required :disabled="busy"></label>

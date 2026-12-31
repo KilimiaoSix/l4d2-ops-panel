@@ -8,6 +8,7 @@ import argparse
 import http.cookiejar
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import socket
@@ -183,7 +184,14 @@ def main():
         check('all selected package dependencies actively load', all(p['state'] == 'active' for p in rows))
         # Exercise the engine's KeyValues writer with the stock, empty Maps block.
         # A mock RCON receipt alone cannot prove that Infected Bots read the file.
+        # No client connects in this test. Allow the engine to finish loading
+        # configs before checking live values, then restore its idle behavior.
+        idle = re.search(r'"sv_hibernate_when_empty"\s*=\s*"([01])"', command('sv_hibernate_when_empty'))
+        check('read empty server hibernation setting', idle is not None)
         try:
+            if idle[1] == '1':
+                command('sm_cvar sv_hibernate_when_empty 0')
+                wait(lambda: 'max_specials:' in command('sm_config'), 30)
             preset = dict(name='custom', count=10, spawn_min=15, spawn_max=25)
             check('custom SI profile saved', request('/api/preset', preset)['persisted'])
             command('sm plugins reload sipreset')
@@ -192,7 +200,11 @@ def main():
             check('Infected Bots loaded custom count and times',
                   {'max_specials: 10', 'spawn_time_min: 15.0', 'spawn_time_max: 25.0'} <= settings)
         finally:
-            request('/api/preset', {'name': 'auto'})
+            try:
+                request('/api/preset', {'name': 'auto'})
+            finally:
+                if idle[1] == '1':
+                    command('sm_cvar sv_hibernate_when_empty 1')
         error_files = sorted((base / 'game/addons/sourcemod/logs').glob('errors_*.log'))
         outputs['plugin_errors'] = '\n'.join(p.read_text(errors='replace') for p in error_files)
         check('no signature native or patch failures in fresh plugin logs', not outputs['plugin_errors'].strip())

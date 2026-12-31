@@ -13,7 +13,7 @@ def test_custom_preset_roundtrip_and_quick_choices(panel, api, fake_game):
         response = api.post('/api/preset', json={'name': 'custom', **values})
         assert response.status_code == 200, response.text
         assert response.json()['persisted'] is True
-        assert fake_game.commands[-2:] == [f'sm_preset custom {count} {low} {high}', 'sm_preset']
+        assert fake_game.commands[-3:] == [f'sm_preset custom {count} {low} {high}', 'sm_preset', 'sm_config']
         status = api.get('/api/status').json()
         assert status['preset'] == 'custom' and status['preset_custom'] == values
         assert status['preset_limit'] == 18
@@ -84,3 +84,21 @@ def test_legacy_plugin_still_exposes_quick_choices(api, fake_game):
     status = api.get('/api/status').json()
     assert status['preset'] == 'te12' and status['preset_limit'] is None and status['preset_custom'] is None
     assert api.post('/api/preset', json={'name': 'te8'}).status_code == 200
+
+
+@pytest.mark.parametrize(('runtime', 'applied', 'message'), [
+    ('  max_specials: 10\n  spawn_time_min: 15.0\n  spawn_time_max: 25.0', True, '已生效'),
+    ('  max_specials: 4\n  spawn_time_min: 40.0\n  spawn_time_max: 60.0', False, '仍在使用其他参数'),
+    ('  max_specials: 10\n  spawn_time_min: 15.0\n  spawn_time_max: 22.0', False, '仍在使用其他参数'),
+    ('  max_specials: 10\n  witch_spawn_time_min: 15.0\n  spawn_time_max: 25.0', None, '未能确认'),
+    ('Unknown command "sm_config"', None, '未能确认'),
+])
+def test_custom_reports_actual_infected_bots_state(api, fake_game, runtime, applied, message):
+    reply = fake_game.reply
+    fake_game.reply = lambda cmd: runtime if cmd == 'sm_config' else reply(cmd)
+    response = api.post('/api/preset', json=CUSTOM)
+    assert response.status_code == 200
+    result = response.json()
+    assert result['persisted'] is True
+    assert result['applied'] is applied
+    assert message in result['out']

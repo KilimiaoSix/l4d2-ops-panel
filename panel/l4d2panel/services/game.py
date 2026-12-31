@@ -115,6 +115,19 @@ class GameService:
             finally:
                 self.invalidate_flags()
             self.audit.add(actor, 'game.preset', command)
+            # A hibernating game can still report the previous settings even after
+            # SI Preset has saved and selected the new file. Never repeat the write.
+            try:
+                runtime = self.rcon.run('sm_config')
+            except IntegrationError:
+                return None
+            actual = dict(re.findall(
+                r'(?m)^[ \t]*(max_specials|spawn_time_min|spawn_time_max):[ \t]*(\d+(?:\.\d+)?)(?=\s|$)',
+                runtime))
+            if len(actual) != 3:
+                return None
+            return (float(actual['max_specials']), float(actual['spawn_time_min']),
+                    float(actual['spawn_time_max'])) == (count, low, high)
 
     def set_difficulty(self, level: str, actor: str) -> str:
         if level not in DIFFICULTIES: raise ApiError(400, 'bad difficulty')

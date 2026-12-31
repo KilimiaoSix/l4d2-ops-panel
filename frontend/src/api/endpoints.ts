@@ -16,7 +16,7 @@ export const givePoints = (target: string, amount: number) => api<Out>('/api/poi
 
 export const rcon = (cmd: string) => api<Out>('/api/rcon', { cmd })
 export const setPreset = (name: string) => api<Out>('/api/preset', { name })
-export const setCustomPreset = (values: CustomPreset) => api<Out & { persisted: true }>('/api/preset', { name: 'custom', ...values })
+export const setCustomPreset = (values: CustomPreset) => api<Out & { persisted: true; applied: boolean | null }>('/api/preset', { name: 'custom', ...values })
 export const setDifficulty = (level: string) => api<Out>('/api/difficulty', { level })
 export const setDamage = (o: { ff?: number; burn?: number }) => api<Out & { persisted: boolean }>('/api/damage', o)
 export const changeMap = (map: string) => api<Out>('/api/map', { map })

@@ -56,8 +56,14 @@ def rcon(body: RconIn, ctx: AppContext = Depends(get_ctx), account: dict = Depen
 @router.post('/api/preset')
 def preset(body: PresetIn | CustomPresetIn, ctx: AppContext = Depends(get_ctx), account: dict = Depends(current_account)):
     if isinstance(body, CustomPresetIn):
-        ctx.game.set_custom_preset(body.count, body.spawn_min, body.spawn_max, account['username'])
-        return {'out': '自定义特感预设已保存', 'persisted': True}
+        applied = ctx.game.set_custom_preset(body.count, body.spawn_min, body.spawn_max, account['username'])
+        if applied is None:
+            message = '自定义特感预设已保存，未能确认游戏是否已生效'
+        elif applied:
+            message = '自定义特感预设已保存并已生效'
+        else:
+            message = '自定义特感预设已保存，游戏仍在使用其他参数。请在开局后核对'
+        return {'out': message, 'persisted': True, 'applied': applied}
     return {'out': ctx.game.set_preset(body.name, account['username'])}
 
 
