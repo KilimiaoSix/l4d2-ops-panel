@@ -181,6 +181,18 @@ def main():
         outputs['metamod'] = command('meta version'); outputs['server_plugins'] = command('plugin_print')
         rows = request('/api/plugin-packs?probe=true')['packs']
         check('all selected package dependencies actively load', all(p['state'] == 'active' for p in rows))
+        # Exercise the engine's KeyValues writer with the stock, empty Maps block.
+        # A mock RCON receipt alone cannot prove that Infected Bots read the file.
+        try:
+            preset = dict(name='custom', count=10, spawn_min=15, spawn_max=25)
+            check('custom SI profile saved', request('/api/preset', preset)['persisted'])
+            command('sm plugins reload sipreset')
+            check('custom SI profile survives reload', 'SI_CUSTOM=10,15,25' in command('sm_preset'))
+            settings = {line.strip() for line in command('sm_config').splitlines()}
+            check('Infected Bots loaded custom count and times',
+                  {'max_specials: 10', 'spawn_time_min: 15.0', 'spawn_time_max: 25.0'} <= settings)
+        finally:
+            request('/api/preset', {'name': 'auto'})
         error_files = sorted((base / 'game/addons/sourcemod/logs').glob('errors_*.log'))
         outputs['plugin_errors'] = '\n'.join(p.read_text(errors='replace') for p in error_files)
         check('no signature native or patch failures in fresh plugin logs', not outputs['plugin_errors'].strip())

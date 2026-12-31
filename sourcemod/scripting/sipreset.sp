@@ -139,6 +139,12 @@ bool BuildProfile(KeyValues kv, int count, int low, int high)
 		}
 		while (kv.GotoNextKey());
 	}
+	else
+	{
+		// KeyValues drops empty sections on export. Infected Bots requires Maps
+		// even without any map overrides and only looks up the current map here.
+		kv.SetNum("panel_si_version", 1);
+	}
 	kv.Rewind();
 	return true;
 }
