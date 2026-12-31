@@ -22,7 +22,7 @@ usePolling(async () => { try { perfRows.value = (await getPerf()).rows } catch {
     <div class="band">
       <div class="tile"><div class="k">玩家</div><div class="v">{{ st?.online ? `${st.players} / ${st.max}` : '-' }}</div><div class="s">{{ st?.online ? `bot ${st.bots}` : '' }}</div></div>
       <div class="tile"><div class="k">地图</div><div class="v mono">{{ st?.online ? st.map : '-' }}</div><div class="s">{{ st?.online ? st.name : '' }}</div></div>
-      <div class="tile"><div class="k">特感预设</div><div class="v">{{ st?.preset || '-' }}</div><div class="s">{{ diffLine }}</div></div>
+      <div class="tile"><div class="k">特感预设</div><div class="v">{{ st?.preset_custom ? `自定义 · ${st.preset_custom.count}` : st?.preset || '-' }}</div><div class="s">{{ diffLine }}</div></div>
       <div class="tile"><div class="k">Server FPS</div><div class="v">{{ st?.perf ? st.perf.fps : '-' }}</div><div class="s">≥ 29 正常（有人时采样）</div></div>
       <div class="tile"><div class="k">出流量</div><div class="v">{{ st?.perf ? st.perf.out_kb + ' KB/s' : '-' }}</div><div class="s">5M 带宽上限 ≈ 625 KB/s</div></div>
       <div class="tile"><div class="k">系统负载</div><div class="v">{{ sys.load ? sys.load.split(' ')[0] : '-' }}</div><div class="s">{{ sys.mem_used_mb ? `内存 ${sys.mem_used_mb}/${sys.mem_total_mb} MB · 已运行 ${sys.uptime_h} h` : '' }}</div></div>

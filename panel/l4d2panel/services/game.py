@@ -1,8 +1,8 @@
 """Live game state and settings: players, cached flags (preset / whitelist / difficulty / damage factors),
 and the RCON-driven actions of the 游戏设置 and 玩家 pages."""
-import re, time
+import re, threading, time
 
-from ..errors import ApiError
+from ..errors import ApiError, IntegrationError
 from ..integrations.rcon import RconClient
 from ..integrations.sm_files import persist_cvars
 from ..integrations.srcds import parse_status
@@ -11,6 +11,7 @@ from ..store.audit import AuditLog
 from .game_modes import GameModes
 
 PRESETS = ('auto', 'te8', 'te12', 'te16')
+CUSTOM_VALUES = re.compile(r'\bSI_CUSTOM=(\d+),(\d+),(\d+)\b')
 DIFFICULTIES = ('easy', 'normal', 'hard', 'impossible')
 DAMAGE_CVARS = {
     'ff':   ['survivor_friendly_fire_factor_' + d for d in ('easy', 'normal', 'hard', 'expert')],
@@ -28,7 +29,8 @@ class GameService:
     def __init__(self, paths: Paths, rcon: RconClient, audit: AuditLog, flags_ttl=15):
         self.paths, self.rcon, self.audit, self.flags_ttl = paths, rcon, audit, flags_ttl
         self.modes = GameModes(rcon, audit, paths.server_cfg)
-        self.preset_guard = lambda name: None
+        self.preset_guard = lambda name, count=None: None
+        self._preset_lock = threading.Lock()
         # 15 s cache cuts RCON churn and, crucially, keeps last-good values so one flaky RCON call doesn't blank the tiles
         self._flags = {'t': 0, 'preset': '', 'whitelist': None, 'difficulty': '', 'ff': None, 'burn': None}
 
@@ -46,8 +48,13 @@ class GameService:
         if online and time.time() - g['t'] >= self.flags_ttl:
             if features.get('preset'):
                 try:
-                    m = re.search(r'当前: (\w+)', self.rcon.run('sm_preset'))
-                    if m: g['preset'] = m.group(1)
+                    output = self.rcon.run('sm_preset')
+                    m = re.search(r'当前: (\w+)', output)
+                    if m:
+                        limit = re.search(r'\bSI_CAP=(\d+)\b', output)
+                        custom = CUSTOM_VALUES.search(output) if m[1] == 'custom' else None
+                        g.update(preset=m[1], preset_limit=int(limit[1]) if limit else None,
+                                 preset_custom=dict(zip(('count', 'spawn_min', 'spawn_max'), map(int, custom.groups()))) if custom else None)
                 except Exception: pass
             if features.get('whitelist'):
                 try:
@@ -65,7 +72,7 @@ class GameService:
                     if m: g[key] = float(m.group(1))
                 except Exception: pass
             g['t'] = time.time()
-        return {k: g[k] for k in ('preset', 'whitelist', 'difficulty', 'ff', 'burn')}
+        return {k: g.get(k) for k in ('preset', 'preset_limit', 'preset_custom', 'whitelist', 'difficulty', 'ff', 'burn')}
 
     # ---- actions ----
     def run_command(self, cmd: str, actor: str) -> str:
@@ -76,9 +83,38 @@ class GameService:
 
     def set_preset(self, name: str, actor: str) -> str:
         if name not in PRESETS: raise ApiError(400, 'bad preset')
-        self.preset_guard(name)
-        out = self.rcon.run('sm_preset ' + name); self.invalidate_flags(); self.audit.add(actor, 'game.preset', name)
-        return out
+        with self._preset_lock:
+            self.preset_guard(name)
+            out = self.rcon.run('sm_preset ' + name)
+            self.invalidate_flags()
+            if 'SI_ERROR=' in out:
+                raise ApiError(502, '特感预设未能保存或应用，请检查 SI Preset 插件和写入权限')
+            self.audit.add(actor, 'game.preset', name)
+            return out
+
+    def set_custom_preset(self, count: int, low: int, high: int, actor: str):
+        if not (0 <= count <= 18 and 1 <= low <= high <= 180):
+            raise ApiError(400, '请检查特感上限和刷新间隔，最短间隔不能大于最长间隔')
+        with self._preset_lock:
+            self.preset_guard('custom', count)
+            command = f'custom {count} {low} {high}'
+            try:
+                reply = self.rcon.run('sm_preset ' + command)
+                if 'SI_ERROR=capacity' in reply:
+                    raise ApiError(409, '当前服务器可用槽位不足，请降低特感上限')
+                if 'SI_ERROR=' in reply:
+                    raise ApiError(502, 'SI Preset 未能应用预设，请检查特感数据文件和写入权限')
+                if 'SI_SAVED' not in reply:
+                    raise ApiError(502, '未收到保存确认，请检查是否已更新 SI Preset 插件')
+                current = self.rcon.run('sm_preset')
+                values = CUSTOM_VALUES.search(current)
+                if not values or '当前: custom' not in current or tuple(map(int, values.groups())) != (count, low, high):
+                    raise ApiError(502, '特感预设回读不一致，请刷新核对')
+            except IntegrationError as exc:
+                raise ApiError(502, '无法确认特感预设，请检查游戏连接并刷新核对') from exc
+            finally:
+                self.invalidate_flags()
+            self.audit.add(actor, 'game.preset', command)
 
     def set_difficulty(self, level: str, actor: str) -> str:
         if level not in DIFFICULTIES: raise ApiError(400, 'bad difficulty')

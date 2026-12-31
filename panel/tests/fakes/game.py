@@ -154,7 +154,13 @@ class FakeGame:
             actual = s['cvars']['hostname']
             state = 'missing' if not name else 'ok' if actual == name else 'mismatch'
             return f'PANEL_HOSTNAME expected={name.encode().hex()} actual={actual.encode().hex()} state={state}'
-        if cmd == 'sm_preset': return f'[SM] 当前: {s["preset"]}（可选 auto / te8 / te12 / te16）'
+        if cmd == 'sm_preset':
+            custom = ' SI_CUSTOM=' + s['preset_values'] if s['preset'] == 'custom' else ''
+            return f'[SM] 当前: {s["preset"]} | SI_CAP=18{custom}'
+        m = re.fullmatch(r'sm_preset custom (\d+) (\d+) (\d+)', cmd)
+        if m:
+            s.update(preset='custom', preset_values=','.join(m.groups()))
+            return 'SI_SAVED'
         m = re.fullmatch(r'sm_preset (\w+)', cmd)
         if m: s['preset'] = m.group(1); return f'[SM] 特感预设已切换为 {m.group(1)}'
         if cmd == 'z_difficulty': return f'"z_difficulty" = "{s["difficulty"]}"\n game replicated\n - Difficulty of the current game (easy, normal, hard, impossible)'

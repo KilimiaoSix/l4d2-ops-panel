@@ -30,7 +30,7 @@ candidate.11 的原生密码弹窗可能输入后卡住。请更新到 2.1.0，�
 |---|---|
 | 概览 | 在线/离线、地图、玩家数、当前预设/难度/白名单状态、Server FPS、出流量、系统负载；FPS 与出流量曲线 |
 | 玩家 / 白名单 | 在线玩家（踢出 / 发分 / 加白名单）；白名单开关（带状态、重启保持）与名单增删，SteamID 可填 `STEAM_1:x:y`、`[U:1:x]`、17 位好友码或个人主页链接 |
-| 游戏设置 | 游戏模式（5 个基础模式 + 19 个内置突变，分组卡片与中英文搜索，保存默认模式后重载起始地图并核对状态）、特感强度预设（auto / te8 / te12 / te16）、难度（即时生效并高亮）、友伤 / 火焰伤害系数（写入 server.cfg，重启保持）、发放积分（下拉选在线玩家或 @all） |
+| 游戏设置 | 游戏模式（5 个基础模式 + 19 个内置突变，分组卡片与中英文搜索，保存默认模式后重载起始地图并核对状态）、特感强度预设（auto / te8 / te12 / te16 / 自定义总上限和刷新间隔）、难度（即时生效并高亮）、友伤 / 火焰伤害系数（写入 server.cfg，重启保持）、发放积分（下拉选在线玩家或 @all） |
 | 地图 / 战役 | 切图（官方 14 战役 + 已安装 VPK 中的地图）；按创意工坊 ID 或链接下载安装（直连 Steam CDN，多连接分块、失败重试、断点续传、可取消，带进度条）；在创意工坊里按名字搜全部 L4D2 内容、一键安装（需 `steam_api_key`）；上传 vpk 或 zip（zip 自动解压出里面的 vpk，gamemaps.com 下载的压缩包可以直接传）；列出 / 切到第一章 / 打包下载 / 删除，装完热加载不用重启。所有有效 VPK 都可安装，地图选择只显示其中含 `maps/*.bsp` 的文件。|
 | 插件 | SourceMod 插件列表，启用 / 禁用 / 重载 / 删除，上传 .smx 即时加载；通用 CFG 参数查看、校验、保存、临时应用、备份恢复；核心插件受保护，不能禁用或删除 |
 | 控制台 | 任意 RCON 命令，命令历史 |
@@ -140,6 +140,7 @@ Docker 控制台取容器日志；性能通过 RCON 的 `stats` / `status` 读�
 ## 配套内容
 
 - `sourcemod/scripting/sipreset.sp` — 特感强度预设 `!preset auto|te8|te12|te16`，基于 [Infected Bots](https://github.com/fbef0102/L4D1_2-Plugins/tree/master/l4dinfectedbots) 的 `l4d_infectedbots_read_data` 切换数据文件；数据文件用 `tools/gen_ib_presets.py` 生成
+  - SI Preset 2.0 支持在「游戏设置 → 特感强度 → 自定义」输入总上限和最短、最长刷新间隔。可用上限按服务器槽位计算，最多 18 只。两个间隔均为 1–180 秒的整数，相同则固定，不同则在区间内随机。比如 `!preset custom 10 15 25` 将上限设为 10 只，刷新间隔设为 15–25 秒。实际生成仍受游戏状态和插件规则影响。换图和重启沿用最后的选择，点原有快捷按钮即可切回。
 - `sourcemod/scripting/sm_whitelist.sp` — 无密码私人服白名单：`!wl_add` `!wl_addid` `!wl_del` `!wl_list`，管理员自动放行，名单为空 = 对所有人开放，开关状态持久化
 - `tools/perf-sampler.sh` + `perf-sampler.py` — 有人在线时每 15 秒通过只读 RCON 记录性能，空服降频；不常驻 profiler，不扫描控制台，CSV 自动限量保留。[部署与回滚说明](tools/operations/README.md)
 - 难度切换会额外执行 `l4d2_force_difficulty <难度>`，供本地的 Force Difficulty 插件跨换图锁定难度（该插件暂未收录进本仓库）；没装时这条命令的报错被忽略，不影响 `z_difficulty` 的设置

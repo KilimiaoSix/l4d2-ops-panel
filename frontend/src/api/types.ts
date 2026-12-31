@@ -7,6 +7,8 @@ export interface Features {
   sourcemod: boolean; whitelist: boolean; preset: boolean; points: boolean
 }
 
+export interface CustomPreset { count: number; spawn_min: number; spawn_max: number }
+
 export interface Status {
   join: { address: string; command: string; port: number; engine_port: number; error: string; public_access: 'unverified' }
   boot: string; config_revision: string; onboarding_complete: boolean; game_installed: boolean
@@ -21,6 +23,7 @@ export interface Status {
   title: string; display_host: string
   perf: { t: string; fps: string; out_kb: number } | null
   preset: string; whitelist: boolean | null; difficulty: string; ff: number | null; burn: number | null
+  preset_limit: number | null; preset_custom: CustomPreset | null
 }
 
 export interface Player { userid: string; name: string; steamid: string; time: string; ping: string; loss: string; state: string }

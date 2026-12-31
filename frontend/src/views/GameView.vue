@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { givePoints, setDamage, setDifficulty, setPreset } from '../api/endpoints'
+import { givePoints, setDamage, setDifficulty } from '../api/endpoints'
 import { run, toast } from '../composables/useToast'
-import { DIFFICULTY_NAMES, PRESETS } from '../data/campaigns'
+import { DIFFICULTY_NAMES } from '../data/campaigns'
 import { session } from '../stores/session'
 import AppOverlay from '../components/AppOverlay.vue'
 import GameModePanel from '../components/GameModePanel.vue'
+import InfectedPreset from '../components/InfectedPreset.vue'
 import BasicSettingsView from './BasicSettingsView.vue'
 import JoinServerCard from '../components/JoinServerCard.vue'
 
@@ -19,7 +20,6 @@ watch(() => st.value?.burn, v => { if (v != null && active.value !== 'damage' &&
 
 const target = ref('@all'), custom = ref(''), amount = ref(300)
 
-async function preset(n: string) { await run(() => setPreset(n), '特感预设已切换为 ' + n).catch(() => {}); void session.refreshStatus() }
 async function difficulty(l: string) { await run(() => setDifficulty(l), '难度已设为 ' + DIFFICULTY_NAMES[l] + '，即时生效').catch(() => {}); void session.refreshStatus() }
 async function damage() {
   if (busy.value) return
@@ -53,10 +53,7 @@ async function points() {
     <AppOverlay :open="showBasic" title="服务器基础设置" description="名称、进服密码、地区与合作人数" kind="drawer" wide keep-mounted :busy="basicSettings?.busy" @close="showBasic = false"><BasicSettingsView ref="basicSettings" /></AppOverlay>
     <GameModePanel v-if="session.features?.sourcemod" />
     <div class="card settings-list">
-      <div v-if="session.features?.preset" class="setting-row">
-        <div><h3>特感强度</h3><p>auto 按存活人数缩放；固定预设即时生效，换图和重启保持。</p></div>
-        <div class="row"><span class="seg"><button v-for="p in PRESETS" :key="p" :class="{ on: st?.preset === p }" @click="preset(p)">{{ p }}</button></span></div>
-      </div>
+      <InfectedPreset v-if="session.features?.preset" />
       <div class="setting-row">
         <div><h3>游戏难度</h3><p>即时生效；跨换图锁定需要 Force Difficulty 插件。</p></div>
         <div class="row"><span class="seg"><button v-for="(name, l) in DIFFICULTY_NAMES" :key="l" :class="{ on: st?.difficulty === l }" @click="difficulty(String(l))">{{ name }}</button></span></div>

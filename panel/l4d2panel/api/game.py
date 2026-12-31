@@ -1,7 +1,7 @@
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..context import AppContext
 from ..deps import current_account, get_ctx
@@ -15,7 +15,16 @@ class RconIn(BaseModel):
 
 
 class PresetIn(BaseModel):
+    model_config = ConfigDict(extra='forbid')
     name: Literal['auto', 'te8', 'te12', 'te16']
+
+
+class CustomPresetIn(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    name: Literal['custom']
+    count: int = Field(ge=0, le=18)
+    spawn_min: int = Field(ge=1, le=180)
+    spawn_max: int = Field(ge=1, le=180)
 
 
 class DifficultyIn(BaseModel):
@@ -45,7 +54,10 @@ def rcon(body: RconIn, ctx: AppContext = Depends(get_ctx), account: dict = Depen
 
 
 @router.post('/api/preset')
-def preset(body: PresetIn, ctx: AppContext = Depends(get_ctx), account: dict = Depends(current_account)):
+def preset(body: PresetIn | CustomPresetIn, ctx: AppContext = Depends(get_ctx), account: dict = Depends(current_account)):
+    if isinstance(body, CustomPresetIn):
+        ctx.game.set_custom_preset(body.count, body.spawn_min, body.spawn_max, account['username'])
+        return {'out': '自定义特感预设已保存', 'persisted': True}
     return {'out': ctx.game.set_preset(body.name, account['username'])}
 
 

@@ -89,13 +89,19 @@ class BasicSettingsService:
             if players + max(totals) > capacity:
                 raise ApiError(409, f'{preset} 特感与 Tank 加上 {players} 名生还者超过 {capacity} 个引擎槽位，请调整预设或安装多人包')
 
-    def guard_preset(self, name):
+    def guard_preset(self, name, count=None):
         # Legacy installations retain their existing preset behavior. Capacity
         # certification applies to the managed fixed-version infected package.
         if 'infected' not in self.packs.files.receipt()['packs']: return
         if not self._ready(): raise ApiError(409, '请先安装游戏')
         multiplayer = self._multiplayer()
         players = self.config.read()['coop_players'] if multiplayer else 4
+        if name == 'custom':
+            # The shipped templates reserve at most one extra Tank slot.
+            limit = (31 if multiplayer else 18) - players - 1
+            if count > limit:
+                raise ApiError(409, f'为 {players} 名生还者和 Tank 保留槽位后，特感上限为 {limit}')
+            return
         self.check_budget(players, presets=('coop' if name == 'auto' else name,), capacity=31 if multiplayer else 18)
 
     def _cvar(self, name):
